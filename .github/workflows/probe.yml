@@ -7,8 +7,20 @@ jobs:
     steps:
       - run: pip install requests
       - shell: python
+        env:
+          U: ${{ secrets.USERNAME }}
+          P: ${{ secrets.PASSWORD }}
         run: |
-          import re, html, urllib.parse, requests
+          import os, re, html, urllib.parse, requests
+          def show(tag, r):
+              t = r.text
+              print(tag, r.status_code, r.url[:120])
+              print(' TITLE', re.findall(r'<title>(.*?)</title>', t, re.S)[:1])
+              print(' FORMS', re.findall(r'<form[^>]*>', t)[:5])
+              print(' INPUTS', [re.sub(r'value="[^"]{20,}"', 'value="..."', i) for i in re.findall(r'<input[^>]*>', t)][:30])
+              body = re.sub(r'<[^>]+>', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', t, flags=re.S))
+              print(' TEXT', re.sub(r'\s+', ' ', body)[:1500])
+              print(' CONSUME', '/consume' in html.unescape(t))
           s = requests.Session()
           s.headers.update({'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', 'accept': 'text/html, application/xhtml+xml', 'referer': 'https://auth.anny.eu/', 'origin': 'https://auth.anny.eu'})
           r1 = s.get('https://auth.anny.eu/login/sso')
@@ -18,17 +30,13 @@ jobs:
           s.headers.update({'x-requested-with': 'XMLHttpRequest', 'x-inertia': 'true', 'x-inertia-version': v.group(1) if v else ''})
           r2 = s.post('https://auth.anny.eu/login/sso', json={'domain': 'tum.de'})
           loc = r2.headers.get('x-inertia-location')
-          print('R2', r2.status_code, (loc or '')[:120])
           for k in ('x-requested-with', 'x-inertia', 'x-inertia-version'):
               s.headers.pop(k, None)
           r3 = s.get(loc)
-          print('R3', r3.status_code, r3.url[:200])
-          for h in r3.history:
-              print('HIST', h.status_code, h.url[:200])
-          t = r3.text
-          print('TITLE', re.findall(r'<title>(.*?)</title>', t, re.S)[:1])
-          print('FORMS', re.findall(r'<form[^>]*>', t)[:5])
-          print('INPUTS', [re.sub(r'value="[^"]{20,}"', 'value="..."', i) for i in re.findall(r'<input[^>]*>', t)][:30])
-          print('BODY', re.sub(r'\s+', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', t, flags=re.S))[:4000])
-          print('LINKS', re.findall(r'href="([^"]*)"', t)[:30])
-
+          csrf = re.search(r'name="csrf_token" value="([^"]+)"', r3.text).group(1)
+          r4 = s.post(r3.url, data={'csrf_token': csrf, 'shib_idp_ls_exception.shib_idp_session_ss': '', 'shib_idp_ls_success.shib_idp_session_ss': 'true', 'shib_idp_ls_value.shib_idp_session_ss': '', 'shib_idp_ls_exception.shib_idp_persistent_ss': '', 'shib_idp_ls_success.shib_idp_persistent_ss': 'true', 'shib_idp_ls_value.shib_idp_persistent_ss': '', 'shib_idp_ls_supported': 'true', '_eventId_proceed': ''})
+          show('R4', r4)
+          s.headers['referer'] = r4.url
+          csrf = re.search(r'name="csrf_token" value="([^"]+)"', r4.text).group(1)
+          r5 = s.post(r4.url, data={'csrf_token': csrf, 'j_username': os.environ['U'], 'j_password': os.environ['P'], 'donotcache': '1', '_eventId_proceed': ''})
+          show('R5', r5)
