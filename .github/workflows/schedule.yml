@@ -29,4 +29,5 @@ jobs:
           FLOORS: ${{ vars.FLOORS }}
           PREFERRED_RESOURCES: ${{ vars.PREFERRED_RESOURCES }}
           USE_ANNY_FAVORITES: ${{ vars.USE_ANNY_FAVORITES }}
+          SSO_PROVIDER: ${{ vars.SSO_PROVIDER }}
         run: python main.py
