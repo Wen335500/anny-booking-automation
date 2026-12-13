@@ -1,0 +1,30 @@
+name: Probe TUM login page
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install requests
+      - shell: python
+        run: |
+          import re, html, urllib.parse, requests
+          s = requests.Session()
+          s.headers.update({'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', 'accept': 'text/html, application/xhtml+xml', 'referer': 'https://auth.anny.eu/', 'origin': 'https://auth.anny.eu'})
+          r1 = s.get('https://auth.anny.eu/login/sso')
+          s.headers['X-XSRF-TOKEN'] = urllib.parse.unquote(r1.cookies['XSRF-TOKEN'])
+          m = re.search(r'data-page="(.*?)"', r1.text)
+          v = re.search(r'"version"\s*:\s*"([a-f0-9]{32})"', html.unescape(m.group(1)) if m else '')
+          s.headers.update({'x-requested-with': 'XMLHttpRequest', 'x-inertia': 'true', 'x-inertia-version': v.group(1) if v else ''})
+          r2 = s.post('https://auth.anny.eu/login/sso', json={'domain': 'tum.de'})
+          loc = r2.headers.get('x-inertia-location')
+          print('R2', r2.status_code, (loc or '')[:120])
+          r3 = s.get(loc)
+          print('R3', r3.status_code, r3.url[:200])
+          for h in r3.history:
+              print('HIST', h.status_code, h.url[:200])
+          t = r3.text
+          print('TITLE', re.findall(r'<title>(.*?)</title>', t, re.S)[:1])
+          print('FORMS', re.findall(r'<form[^>]*>', t)[:5])
+          print('INPUTS', [re.sub(r'value="[^"]{20,}"', 'value="..."', i) for i in re.findall(r'<input[^>]*>', t)][:30])
+          print('BODY', re.sub(r'\s+', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', t, flags=re.S))[:3000])
