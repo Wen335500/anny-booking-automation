@@ -19,6 +19,8 @@ jobs:
           r2 = s.post('https://auth.anny.eu/login/sso', json={'domain': 'tum.de'})
           loc = r2.headers.get('x-inertia-location')
           print('R2', r2.status_code, (loc or '')[:120])
+          for k in ('x-requested-with', 'x-inertia', 'x-inertia-version'):
+              s.headers.pop(k, None)
           r3 = s.get(loc)
           print('R3', r3.status_code, r3.url[:200])
           for h in r3.history:
@@ -27,4 +29,6 @@ jobs:
           print('TITLE', re.findall(r'<title>(.*?)</title>', t, re.S)[:1])
           print('FORMS', re.findall(r'<form[^>]*>', t)[:5])
           print('INPUTS', [re.sub(r'value="[^"]{20,}"', 'value="..."', i) for i in re.findall(r'<input[^>]*>', t)][:30])
-          print('BODY', re.sub(r'\s+', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', t, flags=re.S))[:3000])
+          print('BODY', re.sub(r'\s+', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', t, flags=re.S))[:4000])
+          print('LINKS', re.findall(r'href="([^"]*)"', t)[:30])
+
